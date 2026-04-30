@@ -1,0 +1,418 @@
+{
+  "name": "Video recipe to text",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -416,
+        -96
+      ],
+      "id": "c24a0b92-c442-4173-b828-920ba33b04ea",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0ab7e43e-0fa0-4c2d-a636-70fe1d755e8c",
+              "name": "keyword",
+              "value": "Alu Gobhi Curry",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -256,
+        -96
+      ],
+      "id": "409f20d4-e474-4275-a86a-19e970fe4dde",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet"
+            },
+            {
+              "name": "q",
+              "value": "={{$json.keyword}}"
+            },
+            {
+              "name": "type",
+              "value": "video"
+            },
+            {
+              "name": "maxResults",
+              "value": "5"
+            },
+            {
+              "name": "key",
+              "value": "=AIzaSyCpZfLTYezqTZGwFXkjSuJLy9P-S9rT3rk"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -48,
+        -96
+      ],
+      "id": "37fa6920-ef51-48b7-8435-3bfcc0bb4f23",
+      "name": "YouTube Search"
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = items[0].json.items;\nreturn results.map(v => ({\n  json: {\n    videoId: v.id.videoId\n  }\n}));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        160,
+        -96
+      ],
+      "id": "f4aed74b-8b2d-43b3-b1b3-e2c42c2f6067",
+      "name": "Extract Video ID"
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/videos",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "statistics,snippet"
+            },
+            {
+              "name": "id",
+              "value": "={{ $json.videoId }}"
+            },
+            {
+              "name": "key",
+              "value": "=AIzaSyCpZfLTYezqTZGwFXkjSuJLy9P-S9rT3rk"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        368,
+        -96
+      ],
+      "id": "411d574b-b5fc-4b77-a5b1-588ffdad26c8",
+      "name": "Extract Video Statistics"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "de365694-6dab-4ba8-a1e4-682595fb72bc",
+              "leftValue": "={{ $json.items[0].statistics.viewCount }}",
+              "rightValue": 100000,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        624,
+        -96
+      ],
+      "id": "0e71a347-9e4d-4b16-afa5-a1f22f750832",
+      "name": "Filter by Views"
+    },
+    {
+      "parameters": {
+        "url": "=https://youtube-transcript3.p.rapidapi.com/api/transcript?videoId={{ $json.items[0].id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-rapidapi-host",
+              "value": "youtube-transcript3.p.rapidapi.com"
+            },
+            {
+              "name": "x-rapidapi-key",
+              "value": "1bedd3aa35mshc52b558df5e0267p1a0416jsn7afa9b074cd2"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        864,
+        -192
+      ],
+      "id": "e0301b9b-c4e1-457d-8c3d-dfcfb346e881",
+      "name": "Fetch Transcript"
+    },
+    {
+      "parameters": {
+        "jsCode": "let allText = [];\n\nfor (const item of items) {\n  if (item.json.transcript && Array.isArray(item.json.transcript)) {\n    const part = item.json.transcript.map(t => t.text).join(\" \");\n    allText.push(part);\n  }\n}\n\nreturn [{\n  json: {\n    rawText: allText.join(\" \")\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1088,
+        -192
+      ],
+      "id": "a6ade4c2-ad7e-43a8-a0fe-d12f181e7b98",
+      "name": "Parse Transcript"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "llama-3.3-70b-versatile",
+          "mode": "list",
+          "cachedResultName": "LLAMA-3.3-70B-VERSATILE"
+        },
+        "responses": {
+          "values": [
+            {
+              "content": "=You are a cooking assistant.\n\nConvert this cooking transcript into a clear, structured recipe.\nTranslate the Hindi (or Hinglish) transcript into clear English wherever required.\nTranscript:\n{{ $json.rawText }}\n\nRules:\n- Be concise and structured\n- Do not add unnecessary text\n- Keep ingredient quantities realistic\n- Remove all filler talk\n- Do not summarize\n- Translate line by line\n- Keep quantities as-is\n- I am someone who learns to cook better if I know the logical/scientofic reason behind the process. So, in the steps, mention the reason to cook that certain way if possible.\n\nOutput strictly in this format:\n\nTitle:\nIngredients:\n- ...\nSteps:\n1. ...\nTips:\n- ...\n"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {
+          "store": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2,
+      "position": [
+        1328,
+        -192
+      ],
+      "id": "c4449567-b8bf-478d-b349-3df399d43044",
+      "name": "Recipe Generation",
+      "credentials": {
+        "openAiApi": {
+          "id": "I2wRIjUHPKaRc3Ww",
+          "name": "OpenAi main"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "llama-3.3-70b-versatile",
+          "mode": "list",
+          "cachedResultName": "LLAMA-3.3-70B-VERSATILE"
+        },
+        "responses": {
+          "values": [
+            {
+              "content": "=Format this recipe for a document.\n\nRecipe:\n{{ $json.output[0].content[0].text }}\n\nRules:\n- Do not change meaning\n- Only improve spacing and layout\n- Use bullet points and numbers (no * anywhere)\n- Give 1 line space after every step\n- No abbreviations\n- Keep it simple and clean\n"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {
+          "store": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2,
+      "position": [
+        1664,
+        -192
+      ],
+      "id": "51569649-e47a-43b4-91a2-cb46e0f38b12",
+      "name": "Formatting",
+      "credentials": {
+        "openAiApi": {
+          "id": "I2wRIjUHPKaRc3Ww",
+          "name": "OpenAi main"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentURL": "15X82KA0yHbhF3mz2iFZfRUZmzpOl-tzLe-sXepFh2sg",
+        "actionsUi": {
+          "actionFields": [
+            {
+              "action": "insert",
+              "text": "=\n\n{{ $node[\"Formatting\"].json.output[0].content[0].text }}\n"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        2016,
+        -192
+      ],
+      "id": "aa8dc1d3-1fde-4258-a22f-d2392141f19c",
+      "name": "Update cookbook",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "QJutg3ZxImuLuP8L",
+          "name": "Google Docs account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "YouTube Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "YouTube Search": {
+      "main": [
+        [
+          {
+            "node": "Extract Video ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Video ID": {
+      "main": [
+        [
+          {
+            "node": "Extract Video Statistics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Video Statistics": {
+      "main": [
+        [
+          {
+            "node": "Filter by Views",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter by Views": {
+      "main": [
+        [
+          {
+            "node": "Fetch Transcript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Transcript": {
+      "main": [
+        [
+          {
+            "node": "Parse Transcript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Transcript": {
+      "main": [
+        [
+          {
+            "node": "Recipe Generation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recipe Generation": {
+      "main": [
+        [
+          {
+            "node": "Formatting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formatting": {
+      "main": [
+        [
+          {
+            "node": "Update cookbook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "ed61c823-fe00-44db-8716-7d33b8dd4dfa",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "4ce7153f996e926aaf17399df04d18ee5e508ca2d619b5fe793d02dcd6b11b69"
+  },
+  "id": "wpHn6YRpQlEFT7k6",
+  "tags": []
+}
